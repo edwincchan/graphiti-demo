@@ -5,7 +5,7 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/server.js",
-    "test": "node --test dist/*.test.js",
+    "test": "npm run build && node --test dist/*.test.js",
     "test:e2e": "DEMO_URL=http://localhost:3000 npm test"
   },
   "dependencies": {

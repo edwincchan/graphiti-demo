@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { graphitiResult } from "./graphiti-result.js";
 import { episodes } from "./seed.js";
 
 const port = Number(process.env.PORT ?? 3000);
@@ -22,17 +23,20 @@ async function graphitiClient() {
 
 async function callGraphiti(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
   const result = await (await graphitiClient()).callTool({ name, arguments: args });
-  const content = result.content as Array<{ type: string; text?: string }>;
-  const text = content
-    .filter((item) => item.type === "text")
-    .map((item) => item.text ?? "")
-    .join("\n");
+  return graphitiResult(result as { content?: unknown; isError?: boolean });
+}
 
-  try {
-    return JSON.parse(text) as Record<string, unknown>;
-  } catch {
-    return { message: text };
+async function waitForSeed() {
+  for (let attempt = 0; attempt < 180; attempt += 1) {
+    const search = await callGraphiti("search_memory_facts", {
+      query: "What plan is Acme on now?",
+      group_ids: [groupId],
+      max_facts: 8,
+    });
+    if (JSON.stringify(search.facts).includes("Pro")) return;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
   }
+  throw new Error("Graphiti did not finish seeding within three minutes");
 }
 
 async function body(request: IncomingMessage) {
@@ -67,7 +71,7 @@ async function answer(question: string, facts: unknown[]) {
   return payload.message?.content?.trim() || "I do not know.";
 }
 
-const page = `<!doctype html><html><head><meta charset="utf-8"><title>Graphiti RAG demo</title><style>body{font:16px system-ui;max-width:760px;margin:3rem auto;padding:0 1rem}button,input{font:inherit;padding:.55rem;margin:.2rem}input{width:65%}pre{white-space:pre-wrap;background:#f5f5f5;padding:1rem}</style></head><body><h1>Graphiti + Neo4j RAG demo</h1><p>Seed a changing customer history, then ask about the current state.</p><button id="seed">Reset and seed</button><p><button class="preset">What plan is Acme on now?</button><button class="preset">Who is Acme's account owner?</button></p><form><input id="question" placeholder="Ask a question"><button>Ask</button></form><h2>Answer</h2><pre id="answer">Seed the demo first.</pre><h2>Retrieved facts</h2><pre id="facts">—</pre><script>const $=s=>document.querySelector(s);async function post(url,value){const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(value)});const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');return data}$('#seed').onclick=async()=>{try{$('#answer').textContent='Seeding…';const d=await post('/api/reset-and-seed',{});$('#answer').textContent='Seeded '+d.count+' episodes.'}catch(e){$('#answer').textContent=e.message}}$('form').onsubmit=async e=>{e.preventDefault();try{const d=await post('/api/ask',{question:$('#question').value});$('#answer').textContent=d.answer;$('#facts').textContent=JSON.stringify(d.facts,null,2)}catch(e){$('#answer').textContent=e.message}};document.querySelectorAll('.preset').forEach(b=>b.onclick=()=>{$('#question').value=b.textContent;$('form').requestSubmit()})</script></body></html>`;
+const page = `<!doctype html><html><head><meta charset="utf-8"><title>Graphiti RAG demo</title><style>body{font:16px system-ui;max-width:760px;margin:3rem auto;padding:0 1rem}button,input{font:inherit;padding:.55rem;margin:.2rem}input{width:65%}pre{white-space:pre-wrap;background:#f5f5f5;padding:1rem}</style></head><body><h1>Graphiti + Neo4j RAG demo</h1><p>Seed a changing customer history, then ask about the current state.</p><button id="seed">Reset and seed</button><p><button class="preset">What plan is Acme on now?</button><button class="preset">Who is Acme's account owner?</button></p><form><input id="question" placeholder="Ask a question"><button>Ask</button></form><h2>Answer</h2><pre id="answer">Seed the demo first.</pre><h2>Retrieved facts</h2><pre id="facts">—</pre><script>const $=s=>document.querySelector(s);async function post(url,value){const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(value)});const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');return data}$('#seed').onclick=async()=>{const b=$('#seed');b.disabled=true;try{$('#answer').textContent='Extracting facts…';const d=await post('/api/reset-and-seed',{});$('#answer').textContent='Seeded '+d.count+' searchable episodes.'}catch(e){$('#answer').textContent=e.message}finally{b.disabled=false}};$('form').onsubmit=async e=>{e.preventDefault();try{const d=await post('/api/ask',{question:$('#question').value});$('#answer').textContent=d.answer;$('#facts').textContent=JSON.stringify(d.facts,null,2)}catch(e){$('#answer').textContent=e.message}};document.querySelectorAll('.preset').forEach(b=>b.onclick=()=>{$('#question').value=b.textContent;$('form').requestSubmit()})</script></body></html>`;
 
 createServer(async (request, response) => {
   try {
@@ -88,6 +92,7 @@ createServer(async (request, response) => {
           reference_time: episode.referenceTime,
         });
       }
+      await waitForSeed();
       return json(response, 200, { count: episodes.length });
     }
     if (request.method === "POST" && request.url === "/api/ask") {

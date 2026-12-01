@@ -22,9 +22,9 @@ Graphiti MCP ──────────────────────�
 | Area | Planned artifact | Responsibility |
 | --- | --- | --- |
 | Runtime | `docker-compose.yml` | Start app, Neo4j, and Graphiti MCP with health checks and named Neo4j storage. |
-| Graphiti | `graphiti/config.local.yaml` | Select Neo4j plus Ollama's OpenAI-compatible `/v1` endpoint. |
+| Graphiti | `graphiti/config.yaml` | Select Neo4j plus Ollama's OpenAI-compatible `/v1` endpoint. |
 | App | `app/` TypeScript service and one static page | Seed, query, synthesize an answer, and display supporting facts. |
-| Fixtures | `seed/episodes.json` | A small deterministic story with one changed fact. |
+| Fixtures | `app/src/seed.ts` | A small deterministic story with one changed fact. |
 | Config | `.env.example` | Local model names, Ollama URL, Neo4j password, and Graphiti group ID. |
 | Verification | one end-to-end smoke test | Seed → query → verify the current fact and a citation/fact are returned. |
 | Docs | this file and `README.md` | One-command local setup and demo script. |
@@ -45,10 +45,9 @@ chunking, or production deployment belong in this demo.
 3. **App**: Node + TypeScript, published on `127.0.0.1:3000`. It is the only
    user-facing service.
 
-The Compose file will make the Graphiti service wait for Neo4j's health check.
-The app will wait for Graphiti's status/health endpoint before accepting seed or
-ask requests. Neo4j data persists until `docker compose down -v` is explicitly
-run.
+The Compose file makes the Graphiti service wait for Neo4j's health check. The
+app waits until the seeded Pro-plan fact is searchable before it reports success.
+Neo4j data persists until `docker compose down -v` is explicitly run.
 
 ## Local Ollama configuration
 
@@ -116,7 +115,7 @@ Ollama direct access to Neo4j or Graphiti credentials.
 
 ## Demo data and UI
 
-`seed/episodes.json` will contain 5–8 short dated episodes about one customer.
+`app/src/seed.ts` contains 5 short dated episodes about one customer.
 For example, an older episode says Acme has the Starter plan and a later episode
 says it moved to Pro. Preset questions will include:
 
