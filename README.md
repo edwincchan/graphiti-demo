@@ -16,6 +16,7 @@ The implementation plan is in [docs/implementation-plan.md](docs/implementation-
    reach Ollama at `http://host.docker.internal:11434`.
 4. Run `docker compose up --build`, seed the sample episodes, and open the demo
    at `http://localhost:3000`.
+5. With the stack running, verify the seeded graph with `docker compose exec app npm run test:e2e`.
 
 Do not expose the Graphiti MCP container outside Docker: it is a reference
 server without authentication or authorization.
