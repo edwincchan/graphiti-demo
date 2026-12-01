@@ -12,7 +12,7 @@ export const episodes: Episode[] = [
   },
   {
     name: "Acme upgrade",
-    body: "Acme upgraded from the Starter plan to the Pro plan.",
+    body: "Acme's current plan is Pro. Acme's previous Starter plan ended.",
     referenceTime: "2025-03-15T14:00:00Z",
   },
   {
