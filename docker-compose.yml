@@ -14,7 +14,8 @@ services:
       retries: 20
 
   graphiti:
-    image: zepai/knowledge-graph-mcp:1.1.0-standalone
+    # mcp-v1.1.4: fixes streamable-HTTP host validation for Docker clients.
+    image: zepai/knowledge-graph-mcp@sha256:80afc2b5e530663a8726d3a1dc457f8308bb0f37a9f85d885f0ce19e8d13ebec
     environment:
       CONFIG_PATH: /app/mcp/config/config.yaml
       NEO4J_URI: bolt://neo4j:7687
