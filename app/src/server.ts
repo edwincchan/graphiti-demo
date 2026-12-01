@@ -7,7 +7,7 @@ const port = Number(process.env.PORT ?? 3000);
 const graphitiUrl = process.env.GRAPHITI_URL ?? "http://localhost:8000/mcp/";
 const groupId = process.env.GRAPHITI_GROUP_ID ?? "demo-support";
 const ollamaBaseUrl = process.env.OLLAMA_BASE_URL ?? "http://localhost:11434";
-const ollamaModel = process.env.OLLAMA_CHAT_MODEL ?? "qwen3:8b";
+const ollamaModel = process.env.OLLAMA_CHAT_MODEL ?? "qwen3.8:27b-mlx";
 
 let clientPromise: Promise<Client> | undefined;
 
