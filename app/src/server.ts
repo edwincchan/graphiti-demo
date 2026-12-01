@@ -12,6 +12,7 @@ const ollamaModel = process.env.OLLAMA_CHAT_MODEL ?? "qwen3.8:27b-mlx";
 
 let clientPromise: Promise<Client> | undefined;
 let seedPromise: Promise<number> | undefined;
+const seedTimeoutMs = 3 * 60 * 1000;
 
 class HttpError extends Error {
   constructor(
@@ -37,7 +38,7 @@ async function callGraphiti(name: string, args: Record<string, unknown>): Promis
 }
 
 async function waitForSeed() {
-  for (let attempt = 0; attempt < 180; attempt += 1) {
+  while (true) {
     const search = await callGraphiti("search_memory_facts", {
       query: "What plan is Acme on now?",
       group_ids: [groupId],
@@ -46,7 +47,6 @@ async function waitForSeed() {
     if (JSON.stringify(search.facts).includes("Pro")) return;
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  throw new Error("Graphiti did not finish seeding within three minutes");
 }
 
 async function body(request: IncomingMessage) {
@@ -106,6 +106,20 @@ async function resetAndSeed() {
   return episodes.length;
 }
 
+async function seedWithTimeout(seed: Promise<number>) {
+  let timeout: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      seed,
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => reject(new HttpError(504, "Graphiti is still seeding; try again when it finishes.")), seedTimeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+}
+
 const page = `<!doctype html><html><head><meta charset="utf-8"><title>Graphiti RAG demo</title><style>body{font:16px system-ui;max-width:760px;margin:3rem auto;padding:0 1rem}button,input{font:inherit;padding:.55rem;margin:.2rem}input{width:65%}pre{white-space:pre-wrap;background:#f5f5f5;padding:1rem}</style></head><body><h1>Graphiti + Neo4j RAG demo</h1><p>Seed a changing customer history, then ask about the current state.</p><button id="seed">Reset and seed</button><p><button class="preset">What plan is Acme on now?</button><button class="preset">When did Acme upgrade?</button><button class="preset">Who is Acme's account owner?</button></p><form><input id="question" placeholder="Ask a question"><button>Ask</button></form><h2>Answer</h2><pre id="answer">Seed the demo first.</pre><h2>Retrieved facts</h2><pre id="facts">—</pre><script>const $=s=>document.querySelector(s);async function post(url,value){const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(value)});const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');return data}$('#seed').onclick=async()=>{const b=$('#seed');b.disabled=true;try{$('#answer').textContent='Extracting facts…';const d=await post('/api/reset-and-seed',{});$('#answer').textContent='Seeded '+d.count+' searchable episodes.'}catch(e){$('#answer').textContent=e.message}finally{b.disabled=false}};$('form').onsubmit=async e=>{e.preventDefault();try{const d=await post('/api/ask',{question:$('#question').value});$('#answer').textContent=d.answer;$('#facts').textContent=JSON.stringify(d.facts,null,2)}catch(e){$('#answer').textContent=e.message}};document.querySelectorAll('.preset').forEach(b=>b.onclick=()=>{$('#question').value=b.textContent;$('form').requestSubmit()})</script></body></html>`;
 
 createServer(async (request, response) => {
@@ -119,11 +133,11 @@ createServer(async (request, response) => {
     if (request.method === "POST" && request.url === "/api/reset-and-seed") {
       if (seedPromise) return json(response, 409, { error: "Demo seeding is already in progress." });
       seedPromise = resetAndSeed();
-      try {
-        return json(response, 200, { count: await seedPromise });
-      } finally {
-        seedPromise = undefined;
-      }
+      seedPromise.then(
+        () => { seedPromise = undefined; },
+        () => { seedPromise = undefined; },
+      );
+      return json(response, 200, { count: await seedWithTimeout(seedPromise) });
     }
     if (request.method === "POST" && request.url === "/api/ask") {
       const question = String((await body(request)).question ?? "").trim();
