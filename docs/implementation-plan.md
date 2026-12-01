@@ -115,7 +115,7 @@ Ollama direct access to Neo4j or Graphiti credentials.
 
 ## Demo data and UI
 
-`app/src/seed.ts` contains 5 short dated episodes about one customer.
+`app/src/seed.ts` contains 3 short dated episodes about one customer.
 For example, an older episode says Acme has the Starter plan and a later episode
 says it moved to Pro. Preset questions will include:
 

@@ -20,14 +20,4 @@ export const episodes: Episode[] = [
     body: "Priya Shah replaced Jordan Lee as Acme's account owner.",
     referenceTime: "2025-04-01T10:00:00Z",
   },
-  {
-    name: "Acme renewal",
-    body: "Acme renewed its Pro plan for another year.",
-    referenceTime: "2025-06-01T12:00:00Z",
-  },
-  {
-    name: "Acme support request",
-    body: "Priya Shah asked for SSO setup help for Acme.",
-    referenceTime: "2025-06-10T16:00:00Z",
-  },
 ];
