@@ -95,9 +95,9 @@ a web framework unless the starter setup already includes one.
 
 ### `POST /api/reset-and-seed`
 
-1. Clear only `GRAPHITI_GROUP_ID`.
-2. Add every fixture episode to that same group, with explicit timestamps.
-3. Return the number of accepted episodes.
+1. Add every fixture episode to a fresh group derived from `GRAPHITI_GROUP_ID`, with explicit timestamps.
+2. Switch reads to that group only after Graphiti makes the Pro fact searchable.
+3. Clear the previously active group and return the number of accepted episodes.
 
 ### `POST /api/ask`
 
